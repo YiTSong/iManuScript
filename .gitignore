@@ -1,0 +1,15 @@
+.DS_Store
+.idea/
+.vscode/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+
+# Local experiments and regenerated figures
+/data/
+/figures/
+/examples/reproduced*
