@@ -1,5 +1,6 @@
 {
   "data": "synthetic-scheduling.csv",
+  "series_order": ["Dispatch rule", "Local search", "Rolling horizon"],
   "width_mm": 180,
   "height_mm": 79,
   "dpi": 600,

@@ -1,4 +1,7 @@
 interface:
   display_name: "iManuScript"
+  icon_small: "./assets/logo.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#103956"
   short_description: "智能制造 SCI 论文的技能总入口，当前提供实验结果绘图"
   default_prompt: "请用 $imanuscript 根据我的研究材料选择合适的子技能，完成智能制造 SCI 论文中的任务。"

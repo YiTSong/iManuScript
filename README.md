@@ -1,17 +1,74 @@
-# iManuScript V0.1
+<p align="center">
+  <img src="imanuscript/assets/logo.png" width="104" height="104" alt="iManuScript 标志">
+</p>
 
-面向智能制造 SCI 论文的模块化 Codex 技能集。首个子技能支持将 CSV 或 Excel 实验数据绘制成折线图、分组柱状图、散点图、箱线图、热图和多面板图。
+<h1 align="center">iManuScript</h1>
 
-## 使用
+<p align="center">
+  <strong>面向智能制造 SCI 论文写作的 Codex 技能集</strong><br>
+  <sub>V0.2 &nbsp; · &nbsp; Smart Manufacturing &nbsp; · &nbsp; Scientific Writing</sub>
+</p>
 
-克隆仓库后，在项目根目录打开 Codex。通过 [`$imanuscript`](imanuscript/SKILL.md) 选择技能，或直接调用 [`$imanuscript-figures`](imanuscript/skills/imanuscript-figures/SKILL.md)。
+<p align="center">
+  <a href="#技能目录">技能目录</a> &nbsp;·&nbsp;
+  <a href="#快速开始">快速开始</a> &nbsp;·&nbsp;
+  <a href="#扩展方向">扩展方向</a> &nbsp;·&nbsp;
+  <a href="#项目结构">项目结构</a>
+</p>
 
-> 用 $imanuscript-figures 读取调度实验表，按设备利用率比较不同算法的平均拖期与求解耗时。用两个子图展示，导出 PDF、PNG 和英文图注。
+## 项目定位
 
-## 绘图规范
+从车间调度到工艺优化，从设备诊断到视觉质检，智能制造论文都要回答三个问题。研究解决了什么生产难题？方法在哪些工况下得到验证？实验结果能支持哪些结论？
 
-- 图内文字均为 9 pt。中文用宋体，英文和数字用 Times New Roman。
-- 四周边框均为 0.75 pt。每个面板显式设置 X、Y 轴范围和刻度。
-- 导出使用 `bbox_inches="tight"` 和 `pad_inches=0.001`，默认生成矢量 PDF 和 600 dpi PNG。
+iManuScript 按写作任务组织子技能。每个子技能都说明需要哪些研究材料、如何处理，以及最终交付什么。**目前已开放实验结果绘图**，更多写作环节将逐步补充。
 
-本地绘图使用 Python 3.10+，需安装对应字体和[绘图依赖](imanuscript/skills/imanuscript-figures/scripts/requirements.txt)。详见[绘图配置](imanuscript/skills/imanuscript-figures/references/plotting.md)与[选图指南](imanuscript/skills/imanuscript-figures/references/figure-design.md)。内置 CSV 为演示用的合成数据。
+**设计原则**
+
+- **立足制造场景**　交代设备、工艺、生产约束和评价指标，让读者看懂方法对实际决策的影响。
+- **让结论有据可查**　区分实测结果、仿真结果和作者推断。保留数据来源、比较基准与适用范围。
+- **便于复核和返修**　沿用全文术语、符号和格式，保留可编辑的源文件，方便补充实验后更新稿件。
+
+## 技能目录
+
+[`$imanuscript`](imanuscript/SKILL.md) 是统一入口。描述你要完成的任务，它会从已开放的子技能中选择合适的一个。也可以直接调用子技能。
+
+| 子技能 | 输入材料 | 交付内容 | 使用指南 |
+| --- | --- | --- | --- |
+| [实验结果绘图](imanuscript/skills/imanuscript-figures/SKILL.md) | 实验表格、运行记录或已有绘图代码 | 论文插图、图注及可复现配置 | [示例与参数](docs/figures.md) |
+
+## 快速开始
+
+在 Codex 中打开仓库根目录，输入 `$imanuscript` 即可查看可用技能。提出具体任务时，说明**研究对象、已有材料和希望得到的结果**。
+
+> 用 `$imanuscript` 查看当前有哪些论文写作子技能，告诉我每个技能需要哪些输入材料。
+
+也可以用仓库自带的合成数据体验第一个子技能。
+
+> 用 `$imanuscript-figures` 按仓库中的 `demo.json` 复现调度实验示例，把图件保存到 `figures/`。
+
+## 扩展方向
+
+以下是候选子技能，**尚未实现，开发顺序未定**。
+
+| 写作环节 | 典型问题 | 可交付的成果 |
+| --- | --- | --- |
+| 选题与文献 | 现有调度方法依赖哪些假设？这些假设在动态车间中何时失效？ | 文献对照表、研究问题与贡献提纲 |
+| 方法与建模 | 工序约束、设备状态和决策变量在公式与伪代码中是否一致？ | 符号表、问题定义与方法段落 |
+| 实验与讨论 | 刀具磨损预测误差降低，是否足以改变换刀决策？ | 对照实验建议、结果解读与局限性 |
+| 英文撰写与润色 | 如何在摘要中准确保留试验工况、数值和结论边界？ | 英文摘要、段落改写与术语表 |
+| 投稿与返修 | 如何逐条回应审稿意见，并让每项回复对应到实际改动？ | 回复信、修改位置与待补证据清单 |
+
+## 项目结构
+
+```text
+imanuscript/
+├── SKILL.md                 统一入口与子技能索引
+├── agents/                  Codex 显示配置
+├── assets/                  项目标志等共享资源
+└── skills/
+    └── imanuscript-figures/ 实验结果绘图
+docs/                        各子技能的使用指南与示例
+.agents/skills/              项目内的技能入口
+```
+
+新增子技能时，在 `imanuscript/skills/` 下创建独立目录，将任务说明写入该目录的 `SKILL.md`。按需附带脚本、参考资料和示例，并更新[总入口](imanuscript/SKILL.md)、项目内的技能链接和本页目录。

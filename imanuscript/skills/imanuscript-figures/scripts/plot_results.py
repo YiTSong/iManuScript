@@ -5,6 +5,7 @@ import math
 import re
 from pathlib import Path
 import tempfile
+from typing import NamedTuple
 import warnings
 
 import matplotlib as mpl
@@ -23,12 +24,32 @@ CHINESE_FONTS = ("SimSun", "Songti SC", "STSong")
 BORDER_PT = 0.75
 PAD_INCHES = 0.001
 
-COLORS = ("#1B527D", "#C25326", "#008273", "#895494", "#AC7611", "#526475")
-MARKERS = ("o", "s", "^", "D", "v", "P")
-HATCHES = ("", "///", "...", "xx", "\\\\", "++")
+LINE_PT = 1.25
+MARKER_PT = 4.5
+INK = "#273B4A"
+REFERENCE = "#657583"
+ERROR_STYLE = dict(elinewidth=0.8, capthick=0.8, capsize=2.5, ecolor=INK)
+
+
+class SeriesStyle(NamedTuple):
+    color: str
+    line: str | tuple
+    marker: str
+    hatch: str
+
+
+# One row per method, reused by every panel and its legend.
+SERIES = (
+    SeriesStyle("#1B527D", "-", "o", ""),
+    SeriesStyle("#C25326", "--", "s", "///"),
+    SeriesStyle("#008273", "-.", "^", "..."),
+    SeriesStyle("#895494", ":", "D", "xx"),
+    SeriesStyle("#AC7611", (0, (7, 2)), "v", "\\\\"),
+    SeriesStyle("#526475", (0, (5, 1.6, 2, 1.6)), "P", "++"),
+)
 KINDS = {"line", "bar", "scatter", "box", "heatmap"}
 ROOT_KEYS = {"data", "sheet", "width_mm", "height_mm", "dpi", "formats", "panels",
-             "font", "font_zh", "columns", "legend_cols"}
+             "font", "font_zh", "columns", "legend_cols", "series_order"}
 BASE_KEYS = {"kind", "data", "sheet", "where", "x", "y", "xlabel", "ylabel", "title",
              "xlim", "ylim", "xticks", "yticks", "xticklabels", "yticklabels"}
 
@@ -206,7 +227,23 @@ def configure_axes(ax, p, df):
     ax.add_artist(frame)
 
 
-def draw_panel(ax, df, p, colors, handles):
+def series_styles(cfg, frames):
+    observed = dict.fromkeys(
+        label for panel, df in zip(cfg["panels"], frames) if "series" in panel
+        for label in df[panel["series"]].unique())
+    order = cfg.get("series_order", list(observed))
+    if "series_order" in cfg:
+        check(isinstance(order, list) and order and
+              all(isinstance(name, str) and name.strip() for name in order),
+              "series_order 需要非空的系列名称列表")
+        check(len(set(order)) == len(order), "series_order 中的系列名不能重复")
+        missing = observed.keys() - set(order)
+        check(not missing, f"series_order 未包含以下系列 {sorted(missing)}")
+    check(len(order) <= len(SERIES), "系列多于六个，请分图或分面后单独配置")
+    return {name: SERIES[i] for i, name in enumerate(order) if name in observed}
+
+
+def draw_panel(ax, df, p, styles, handles):
     kind, x, y = p["kind"], p["x"], p["y"]
     ax.set(xlabel=p["xlabel"], ylabel=p["ylabel"])
     if kind == "heatmap":
@@ -218,47 +255,71 @@ def draw_panel(ax, df, p, colors, handles):
     if kind in ("bar", "box"):
         categories = df[x].unique()
         ticks = np.arange(len(categories))
-    groups = list(df.groupby(p["series"], sort=False)) if "series" in p else [(None, df)]
+    if "series" in p:
+        grouped = df.groupby(p["series"], sort=False)
+        groups = [(name, grouped.get_group(name)) for name in styles if name in grouped.groups]
+    else:
+        groups = [(None, df)]
     width = 0.76 / len(groups)
     for j, (name, group) in enumerate(groups):
-        idx = colors.setdefault(name, len(colors)) if name is not None else 0
-        check(idx < len(COLORS), "系列过多，请分面或单独设计图例")
-        color, marker = COLORS[idx], MARKERS[idx]
+        color, line, marker, hatch = styles[name] if name is not None else SERIES[0]
         if kind == "line":
             group = group.sort_values(x)
             check(len(group) >= 2, "折线每组至少需要两个 x 值")
             handle = ax.errorbar(group[x], group[y], yerr=group.get("_err_"), color=color,
-                                 marker=marker, ms=4, mec="white", mew=BORDER_PT,
-                                 lw=1.35, elinewidth=0.9, capsize=2.7)[0]
+                                 marker=marker, ms=MARKER_PT, mec="white", mew=BORDER_PT,
+                                 lw=LINE_PT, linestyle=line, **ERROR_STYLE)[0]
         elif kind == "scatter":
-            handle = ax.scatter(group[x], group[y], s=16, facecolor=color, linewidth=0.35,
-                                edgecolor="white", marker=marker, alpha=0.82)
+            handle = ax.scatter(group[x], group[y], s=MARKER_PT**2, facecolor=color,
+                                linewidth=BORDER_PT, edgecolor="white", marker=marker)
         else:
             check(set(group[x]) == set(categories), "各系列类别不完整，请检查缺失值或改用分面")
             pos = ticks + width * (j - (len(groups)-1)/2)
-            style = dict(facecolor=color, edgecolor="white", hatch=HATCHES[idx], linewidth=BORDER_PT)
-            handle = Patch(**style)
+            fill = dict(facecolor=color, edgecolor="white", hatch=hatch, linewidth=BORDER_PT)
+            handle = Patch(**fill)
             if kind == "bar":
                 g = group.set_index(x).loc[categories]
-                ax.bar(pos, g[y], width=width * 0.92, yerr=g.get("_err_"), **style,
-                       error_kw=dict(ecolor="#233749", capsize=2, lw=0.85, capthick=0.85))
+                ax.bar(pos, g[y], width=width * 0.92, yerr=g.get("_err_"), **fill,
+                       error_kw=ERROR_STYLE.copy())
             else:
                 values = [group.loc[group[x] == cat, y] for cat in categories]
                 check(min(map(len, values)) >= 2, "箱线图需提供原始观测值")
                 ax.boxplot(values, positions=pos, widths=width * 0.82, manage_ticks=False,
-                           patch_artist=True, boxprops=style, medianprops=dict(color="white", lw=1.3),
-                           flierprops=dict(marker="o", markersize=3, markeredgecolor=color))
+                           patch_artist=True, boxprops=fill, medianprops=dict(color="white", lw=1.3),
+                           whiskerprops=dict(color=INK, lw=BORDER_PT), capprops=dict(color=INK, lw=BORDER_PT),
+                           flierprops=dict(marker=marker, markersize=3, markeredgecolor=color))
         if name is not None:
-            handles.setdefault(name, {}).setdefault(type(handle), handle)
+            handles[name].setdefault(type(handle), handle)
 
     if kind == "bar" and p["ylim"][0] < 0 < p["ylim"][1]:
-        ax.axhline(0, color="#455564", lw=BORDER_PT)
+        ax.axhline(0, color=INK, lw=BORDER_PT)
     if p.get("diagonal", False):
         check(p["xlim"] == p["ylim"] and p["xticks"] == p["yticks"],
               "等值线模式的 X、Y 范围和刻度应相同")
-        ax.plot(p["xlim"], p["ylim"], "--", lw=0.85, color="#657583", zorder=0)
+        ax.plot(p["xlim"], p["ylim"], "--", lw=0.85, color=REFERENCE, zorder=0)
         ax.set_aspect("equal")
     configure_axes(ax, p, df)
+
+
+def shared_legend(fig, handles, cfg, width_mm):
+    """Keep 9 pt type and the actual plotted symbols, including mixed panels."""
+    if not handles:
+        return
+    columns = cfg.get("legend_cols", 3)
+    check(type(columns) is int and columns > 0, "legend_cols 应为正整数")
+    symbols = [tuple(items.values()) for items in handles.values()]
+    compact = width_mm < 110
+    length = max(map(len, symbols)) * (1.9 if compact else 2.3)
+    for count in range(min(columns, len(handles)), 0, -1):
+        legend = fig.legend(symbols, handles.keys(), loc="outside lower center", ncols=count,
+                            handler_map={tuple: HandlerTuple(ndivide=None, pad=0.35)},
+                            frameon=False, fontsize=FONT_PT, borderpad=0, borderaxespad=0,
+                            columnspacing=0.85 if compact else 1.45,
+                            handletextpad=0.45 if compact else 0.65, handlelength=length)
+        if legend.get_window_extent(fig.canvas.get_renderer()).width <= fig.bbox.width * 0.98:
+            return
+        legend.remove()
+    raise ValueError("单列图例仍超出画布，请缩短标签或增大画布宽度")
 
 
 def register_regular_songti(folder):
@@ -293,11 +354,10 @@ def style(cfg, has_chinese, temp):
         "font.family": families, "font.size": FONT_PT, "axes.labelsize": FONT_PT,
         "axes.titlesize": FONT_PT, "axes.titleweight": "normal", "legend.fontsize": FONT_PT,
         "xtick.labelsize": FONT_PT, "ytick.labelsize": FONT_PT, "axes.linewidth": BORDER_PT,
-        "axes.spines.top": True, "axes.spines.right": True, "axes.edgecolor": "#273B4A",
+        "axes.spines.top": True, "axes.spines.right": True, "axes.edgecolor": INK,
         "axes.labelcolor": "#152838", "text.color": "#152838",
-        "xtick.color": "#273B4A", "ytick.color": "#273B4A", "xtick.major.width": BORDER_PT,
-        "ytick.major.width": BORDER_PT, "legend.frameon": False, "legend.handlelength": 2.1,
-        "legend.columnspacing": 1.6, "hatch.linewidth": 0.5,
+        "xtick.color": INK, "ytick.color": INK, "xtick.major.width": BORDER_PT,
+        "ytick.major.width": BORDER_PT, "hatch.linewidth": 0.5,
         "pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none",
         "savefig.bbox": None, "savefig.facecolor": "white",
     }
@@ -339,7 +399,8 @@ def render(cfg_path, prefix, force):
         warnings.filterwarnings("error", message="constrained_layout not applied.*")
         fig = plt.figure(figsize=(width / 25.4, height / 25.4), layout="constrained")
         try:
-            colors, handles = {}, {}
+            styles = series_styles(cfg, frames)
+            handles = {name: {} for name in styles}
             for i, panel in enumerate(panels):
                 ax = fig.add_subplot(rows, cols, i + 1)
                 title = panel.get("title", "")
@@ -348,25 +409,11 @@ def render(cfg_path, prefix, force):
                 if title:
                     ax.set_title(title, loc="left", pad=8)
                 try:
-                    draw_panel(ax, frames[i], panel, colors, handles)
+                    draw_panel(ax, frames[i], panel, styles, handles)
                 except (KeyError, ValueError) as err:
                     raise ValueError(f"面板 {i + 1}，{err}") from err
-            if handles:
-                count = cfg.get("legend_cols", min(len(handles), 3))
-                check(count >= 1, "legend_cols 应为正整数")
-                symbols = [tuple(items.values()) for items in handles.values()]
-                compact = width < 110
-                length = 1.55 if compact else 2.1
-                fig.legend(symbols, handles.keys(), loc="outside lower center", ncols=count,
-                           handler_map={tuple: HandlerTuple(ndivide=None, pad=0.4)},
-                           borderpad=0, borderaxespad=0,
-                           columnspacing=0.9 if compact else 1.6,
-                           handletextpad=0.45 if compact else 0.8,
-                           handlelength=3.1 if any(len(s) > 1 for s in symbols) else length)
+            shared_legend(fig, handles, cfg, width)
             fig.canvas.draw()
-            for legend in fig.legends:
-                check(legend.get_window_extent().width <= fig.bbox.width,
-                      "图例超出画布，请减小 legend_cols 或调整图幅")
             prefix.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=prefix.parent) as temp:
                 for path in paths:
