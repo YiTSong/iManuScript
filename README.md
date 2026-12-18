@@ -71,4 +71,3 @@ docs/                        各子技能的使用指南与示例
 .agents/skills/              项目内的技能入口
 ```
 
-新增子技能时，在 `imanuscript/skills/` 下创建独立目录，将任务说明写入该目录的 `SKILL.md`。按需附带脚本、参考资料和示例，并更新[总入口](imanuscript/SKILL.md)、项目内的技能链接和本页目录。
