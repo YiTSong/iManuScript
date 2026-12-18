@@ -1,0 +1,42 @@
+{
+  "data": "synthetic-scheduling.csv",
+  "width_mm": 180,
+  "height_mm": 79,
+  "dpi": 600,
+  "formats": [
+    "pdf",
+    "png"
+  ],
+  "panels": [
+    {
+      "kind": "line",
+      "title": "Schedule quality",
+      "x": "load_pct",
+      "y": "mean_tardiness_min",
+      "series": "policy",
+      "replicate": "run",
+      "summary": "mean_sd",
+      "xlabel": "Machine utilization (%)",
+      "ylabel": "Mean tardiness (min)",
+      "xlim": [45, 95],
+      "xticks": [50, 60, 70, 80, 90],
+      "ylim": [0, 36],
+      "yticks": [0, 5, 10, 15, 20, 25, 30, 35]
+    },
+    {
+      "kind": "bar",
+      "title": "Computational cost",
+      "x": "load_pct",
+      "y": "runtime_s",
+      "series": "policy",
+      "replicate": "run",
+      "summary": "mean_sd",
+      "xlabel": "Machine utilization (%)",
+      "ylabel": "Solver runtime (s)",
+      "xlim": [-0.5, 4.5],
+      "xticks": [0, 1, 2, 3, 4],
+      "ylim": [0, 12],
+      "yticks": [0, 2, 4, 6, 8, 10, 12]
+    }
+  ]
+}

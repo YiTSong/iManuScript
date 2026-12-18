@@ -1,0 +1,4 @@
+interface:
+  display_name: "iManuScript · 实验结果绘图"
+  short_description: "将智能制造实验数据绘制成论文插图，附可复现脚本和英文图注"
+  default_prompt: "用 $imanuscript-figures 从我的实验数据生成论文插图，检查单位和误差线，导出矢量 PDF、高清 PNG 和可复现代码。"

@@ -1,0 +1,23 @@
+{
+  "data": "synthetic-scheduling.csv",
+  "width_mm": 89,
+  "height_mm": 71,
+  "dpi": 600,
+  "formats": ["pdf", "png"],
+  "panels": [
+    {
+      "kind": "line",
+      "x": "load_pct",
+      "y": "mean_tardiness_min",
+      "series": "policy",
+      "replicate": "run",
+      "summary": "mean_sd",
+      "xlabel": "设备利用率 (%)",
+      "ylabel": "平均拖期时间 (min)",
+      "xlim": [45, 95],
+      "xticks": [50, 60, 70, 80, 90],
+      "ylim": [0, 36],
+      "yticks": [0, 5, 10, 15, 20, 25, 30, 35]
+    }
+  ]
+}
